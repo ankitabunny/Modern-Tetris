@@ -1,72 +1,68 @@
 #pragma once
 
-#include <array>
-#include <cstdint>
-#include <span>
+#include <array>                // Provide fixed size arrays
+#include <cstdint>              // Provide integer types (int, long long)
+#include <span>                 // Provide light-weight view of existing data  
 
 namespace tetris {
+    // enum class prevents name collisions and blocks automatic conversion to integers.
+    enum class PieceType : std::uint8_t {I, O, T, S, Z, J, L};
+    inline constexpr int kPieceTypeCount=7;
 
-enum class PieceType : std::uint8_t { I, O, T, S, Z, J, L };
-inline constexpr int kPieceTypeCount = 7;
+    // SRS rotation states: Spawn = 0, Right = R, Reverse = 2, Left = L.
+    enum class Rotation : std::uint8_t {Spawn, Right, Reverse, Left};
+    enum class RotateDirection : std::uint8_t {Clockwise, CounterClockwise};
 
-/// SRS rotation states: Spawn = 0, Right = R, Reverse = 2, Left = L.
-enum class Rotation : std::uint8_t { Spawn, Right, Reverse, Left };
+    // A board coordinate. x grows right, y grows down. y may be negative
+    // (hidden rows above the visible board).
+    struct Cell {
+        int x{0};       // Horizonatal position
+        int y{0};       // Vertical position
+        constexpr bool operator==(const Cell&) const = default;
+    };
 
-enum class RotateDirection : std::uint8_t { Clockwise, CounterClockwise };
+    // Every tetris has exactly 4-block
+    using CellArray= std::array<Cell,4>;
 
-/// A board coordinate. x grows right, y grows down. y may be negative
-/// (hidden rows above the visible board).
-struct Cell {
-    int x{0};
-    int y{0};
-    constexpr bool operator==(const Cell&) const = default;
-};
+    // 5 possible positions when rotating near walls
+    inline constexpr std::size_t kKickTests=5;
 
-using CellArray = std::array<Cell, 4>;
 
-/// Number of wall-kick offsets tried per rotation (offset 0 is always {0,0}).
-inline constexpr std::size_t kKickTests = 5;
+    class Piece {
+        public:
+            // Create a piece at spawn position,rotation
+            explicit Piece(PieceType type) noexcept;
 
-/// Immutable value type describing a tetromino's type, rotation and position.
-///
-/// The position is the top-left corner of the piece's bounding box
-/// (4x4 for I, 3x3 for the rest, though O is stored in 4x4 for uniformity).
-/// All state-changing operations return a new Piece, so callers can build
-/// a candidate, test it for collision, and only then commit it.
-class Piece {
-public:
-    /// Creates a piece in its spawn rotation at the spawn position
-    /// (horizontally centred, in the hidden rows above the board).
-    explicit Piece(PieceType type) noexcept;
+            // nodiscard -> Warns if return value is ignore
+            // noexcept -> Function don't give exception
+            [[nodiscard]] PieceType type() const noexcept { return type_; }
+            [[nodiscard]] Rotation rotation() const noexcept { return rotation_; }
+            [[nodiscard]] Cell position() const noexcept { return position_; }
 
-    [[nodiscard]] PieceType type() const noexcept { return type_; }
-    [[nodiscard]] Rotation rotation() const noexcept { return rotation_; }
-    [[nodiscard]] Cell position() const noexcept { return position_; }
+            // Occupied cells of tetris block
+            [[nodiscard]] CellArray cells() const noexcept;
 
-    /// The four occupied cells in board coordinates.
-    [[nodiscard]] CellArray cells() const noexcept;
+            // Return translated postion (x+dx,y+dx)
+            // No collision check here
+            [[nodiscard]] Piece moved(int dx,int dy) const noexcept;
 
-    /// Returns a copy translated by (dx, dy). No collision checking.
-    [[nodiscard]] Piece moved(int dx, int dy) const noexcept;
+            // Return copy rotated in place
+            // Without wall and collision check
+            [[nodiscard]] Piece rotated(RotateDirection dir) const noexcept;
 
-    /// Returns a copy rotated in place, without any wall kick. No collision checking.
-    [[nodiscard]] Piece rotated(RotateDirection dir) const noexcept;
 
-    /// SRS wall-kick offsets to try, in order, when rotating in `dir` from
-    /// the current rotation. Offsets are already converted to our y-down
-    /// coordinates. The O piece returns {0,0} for every test.
-    [[nodiscard]] std::span<const Cell, kKickTests>
-    kickOffsets(RotateDirection dir) const noexcept;
+            
+            [[nodiscard]] std::span<const Cell, kKickTests>
+            kickOffsets(RotateDirection dir) const noexcept;
 
-    constexpr bool operator==(const Piece&) const = default;
+            constexpr bool operator==(const Piece&) const = default;
+            
+        private:
+            Piece(PieceType type, Rotation rotation, Cell position) noexcept
+                : type_{type}, rotation_{rotation}, position_{position} {}
 
-private:
-    Piece(PieceType type, Rotation rotation, Cell position) noexcept
-        : type_{type}, rotation_{rotation}, position_{position} {}
-
-    PieceType type_;
-    Rotation rotation_;
-    Cell position_;
-};
-
-}  // namespace tetris
+            PieceType type_;
+            Rotation rotation_;
+            Cell position_;
+    };
+}
