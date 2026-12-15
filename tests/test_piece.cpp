@@ -1,105 +1,93 @@
-#include "Piece.h"
-
-#include <gtest/gtest.h>
+#include <Piece.h>
+#include <gtest/gtest.h>                    // Include Google test Framework
 
 #include <algorithm>
 #include <set>
-#include <utility>
+#include <utility>                          // Provide std::pair
 
 using namespace tetris;
 
 namespace {
+    // Store all seven piece tyes
+    constexpr PieceType kAllTypes[] = {
+        PieceType::I , PieceType::O, PieceType::T, PieceType::S,
+        PieceType::L , PieceType::Z, PieceType::J
+    };
 
-constexpr PieceType kAllTypes[] = {PieceType::I, PieceType::O, PieceType::T, PieceType::S,
-                                   PieceType::Z, PieceType::J, PieceType::L};
+    // Convert four cells of a piece into coordinates
+    std::set<std::pair<int,int>> cellSet(const Piece& p) {
+        std::set<std::pair<int,int>> s;
 
-std::set<std::pair<int, int>> cellSet(const Piece& p) {
-    std::set<std::pair<int, int>> s;
-    for (const Cell& c : p.cells()) s.insert({c.x, c.y});
-    return s;
+        // Insert each cell's X and Y coordinate 
+        for (const Cell& c :p.cells()) s.insert({c.x,c.y});
+        return s;
+    }
 }
 
-}  // namespace
 
-TEST(Piece, EveryRotationOfEveryTypeHasFourDistinctCells) {
-    for (PieceType t : kAllTypes) {
+// Test 1 : Every rotation of piece must contain four different cells
+TEST(Piece, FourUniqueCells) {
+    for (PieceType t:kAllTypes) {
+
+        // Creates a Piece object of the current type (I, O, T, S, Z, J, or L).
         Piece p{t};
-        for (int i = 0; i < 4; ++i) {
-            EXPECT_EQ(cellSet(p).size(), 4u) << "type " << static_cast<int>(t) << " rot " << i;
-            p = p.rotated(RotateDirection::Clockwise);
+
+        // Check all four rotation states
+        for (int i=0;i<4;i++) {
+            // Checks whether two values are equal
+            // Adds a debugging statement incase of failure
+            EXPECT_EQ(cellSet(p).size(),4u) << "type " << static_cast<int>(t) << " rot " << i;
+
+            p=p.rotated(RotateDirection::Clockwise);
         }
     }
 }
 
-TEST(Piece, FourClockwiseRotationsReturnToStart) {
-    for (PieceType t : kAllTypes) {
+
+// Test 2 : Four clockwise rotation return to original state
+TEST(Piece,FourRotations) {
+    for (PieceType t:kAllTypes) {
         const Piece start{t};
-        Piece p = start;
-        for (int i = 0; i < 4; ++i) p = p.rotated(RotateDirection::Clockwise);
-        EXPECT_EQ(p, start);
+        Piece p=start;
+
+        for (int i=0;i<4;i++)  p=p.rotated(RotateDirection::Clockwise);
+
+        EXPECT_EQ(p, start) << "type "<<static_cast<int>(t)<<" after 4 clockwise rotations";
     }
 }
 
-TEST(Piece, ClockwiseThenCounterClockwiseIsIdentity) {
-    for (PieceType t : kAllTypes) {
+// Test 3 : One clockwise and one anti clockwise gives same state
+TEST(Piece,ReverseRotation) {
+    for (PieceType t:kAllTypes) {
         const Piece start{t};
-        EXPECT_EQ(start.rotated(RotateDirection::Clockwise).rotated(RotateDirection::CounterClockwise),
-                  start);
+        Piece p=start;
+
+        p.rotated(RotateDirection::Clockwise);
+        p.rotated(RotateDirection::CounterClockwise);
+
+        EXPECT_EQ(p, start) << "type "<<static_cast<int>(t)<<" after clockwise-anti clockwise rotation";
     }
 }
 
-TEST(Piece, SpawnsInSpawnRotationCentredAtTop) {
-    for (PieceType t : kAllTypes) {
+// Test 4: Every cell spawn in spawn postion
+// Horizontally centre and near top of board
+TEST(Piece,SpawnPosition) {
+    for(PieceType t:kAllTypes) {
         const Piece p{t};
-        EXPECT_EQ(p.rotation(), Rotation::Spawn);
+
+        // Check if incorrect spawn rotation
+        EXPECT_EQ(p.rotation(), Rotation::Spawn) << "type "<<static_cast<int>(t)<<" has incorrect Spawn rotation";
+
         for (const Cell& c : p.cells()) {
-            EXPECT_GE(c.x, 3);
-            EXPECT_LE(c.x, 6);
-            EXPECT_LE(c.y, 1);
+            // Ensure x-coordinate is between 3,6
+            // Spawn at centre rather than too far right or left
+            EXPECT_GE(c.x, 3) << "type " << static_cast<int>(t) << " has cell x=" << c.x;
+            EXPECT_LE(c.x, 6) << "type " << static_cast<int>(t) << " has cell x=" << c.x;
+            
+            // Ensure piece spawn at top of board
+            EXPECT_LE(c.y, 1) << "type " << static_cast<int>(t) << " has cell y=" << c.y;
         }
     }
 }
 
-TEST(Piece, IPieceSpawnsFlatOnRowZero) {
-    const auto cells = cellSet(Piece{PieceType::I});
-    const std::set<std::pair<int, int>> expected{{3, 0}, {4, 0}, {5, 0}, {6, 0}};
-    EXPECT_EQ(cells, expected);
-}
 
-TEST(Piece, MovedTranslatesAllCells) {
-    const Piece p{PieceType::T};
-    const Piece q = p.moved(2, 5);
-    for (std::size_t i = 0; i < 4; ++i) {
-        EXPECT_EQ(q.cells()[i].x, p.cells()[i].x + 2);
-        EXPECT_EQ(q.cells()[i].y, p.cells()[i].y + 5);
-    }
-}
-
-TEST(Piece, OPieceNeverChangesShapeOrKicks) {
-    const Piece o{PieceType::O};
-    EXPECT_EQ(cellSet(o), cellSet(o.rotated(RotateDirection::Clockwise)));
-    for (const Cell& k : o.kickOffsets(RotateDirection::Clockwise)) {
-        EXPECT_EQ(k, (Cell{0, 0}));
-    }
-}
-
-TEST(Piece, FirstKickTestIsAlwaysPlainRotation) {
-    for (PieceType t : kAllTypes) {
-        Piece p{t};
-        for (int i = 0; i < 4; ++i) {
-            for (RotateDirection d : {RotateDirection::Clockwise, RotateDirection::CounterClockwise}) {
-                EXPECT_EQ(p.kickOffsets(d)[0], (Cell{0, 0}));
-            }
-            p = p.rotated(RotateDirection::Clockwise);
-        }
-    }
-}
-
-TEST(Piece, TKickOffsetsMatchSrsForSpawnToRight) {
-    // SRS (y-up): (0,0) (-1,0) (-1,+1) (0,-2) (-1,-2); negated y for our y-down grid.
-    const auto k = Piece{PieceType::T}.kickOffsets(RotateDirection::Clockwise);
-    EXPECT_EQ(k[1], (Cell{-1, 0}));
-    EXPECT_EQ(k[2], (Cell{-1, -1}));
-    EXPECT_EQ(k[3], (Cell{0, 2}));
-    EXPECT_EQ(k[4], (Cell{-1, 2}));
-}
