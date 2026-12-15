@@ -91,3 +91,65 @@ TEST(Piece,SpawnPosition) {
 }
 
 
+// Test 5: I-piece spawn horizontally on row-0
+TEST(Piece,ISpawnFlat) {
+    const auto cells=cellSet(Piece(PieceType::I));
+
+    // Expected coordinates
+    const std::set<std::pair<int,int>> expected {{3,0},{4,0},{5,0},{6,0}};
+
+    EXPECT_EQ(cells,expected) << "I-piece do not spawn horizontally";
+}
+
+// Test 6: Moving a piece must translate all cells by same offset
+TEST(Piece,MoveCells) {
+    const Piece p{PieceType::T};
+    int dx=2,dy=3;
+    const Piece q=p.moved(dx,dy);
+
+    for (std::size_t i = 0; i < 4; ++i) {
+        EXPECT_EQ(q.cells()[i].x, p.cells()[i].x + dx) << "Cell " << i << " has incorrect horizontal movement";
+        EXPECT_EQ(q.cells()[i].y, p.cells()[i].y + dy) << "Cell " << i << " has incorrect vertical movement";
+    }
+}
+
+// Test 7: Rotating O-shape do not change it's shape
+// Also it's wall kick offest must be zero
+TEST(Piece, OShape) {
+    const Piece o{PieceType::O};
+
+    EXPECT_EQ(cellSet(o), cellSet(o.rotated(RotateDirection::Clockwise))) << "O-piece shape changed after clockwise rotation";
+
+    for (const Cell& k : o.kickOffsets(RotateDirection::Clockwise)) {
+        EXPECT_EQ(k, (Cell{0, 0}))<< "O-piece has a non-zero wall-kick offset: ("<< k.x << ", " << k.y << ")";
+    }
+}
+
+
+// Test 8: The first wall-kick offset must always be (0,0).
+TEST(Piece, FirstKickTestIsAlwaysPlainRotation) {
+    for (PieceType t : kAllTypes) {
+        Piece p{t};
+
+        for (int i = 0; i < 4; ++i) {
+            for (RotateDirection d : {RotateDirection::Clockwise, RotateDirection::CounterClockwise}) {
+                EXPECT_EQ(p.kickOffsets(d)[0], (Cell{0, 0}))<< "type " << static_cast<int>(t)<< " rotation " << i << " has incorrect first kick offset";
+            }
+
+            p = p.rotated(RotateDirection::Clockwise);
+        }
+    }
+}
+
+// Test 9: Verify T-piece wall-kick offsets match SRS rules.
+TEST(Piece, TKickOffsetsMatchSrsForSpawnToRight) {
+    const auto k = Piece{PieceType::T}.kickOffsets(RotateDirection::Clockwise);
+
+    EXPECT_EQ(k[1], (Cell{-1, 0}))<< "Incorrect kick offset at index 1";
+
+    EXPECT_EQ(k[2], (Cell{-1, -1}))<< "Incorrect kick offset at index 2";
+
+    EXPECT_EQ(k[3], (Cell{0, 2})) << "Incorrect kick offset at index 3";
+
+    EXPECT_EQ(k[4], (Cell{-1, 2})) << "Incorrect kick offset at index 4";
+}
