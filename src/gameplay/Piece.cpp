@@ -119,5 +119,44 @@ namespace tetris {
         // Horizontal centre of the 4x4 box and Spawn row
         // y = -1 places the top of the shape in the hidden row above the board.
         constexpr Cell kSpawnPosition{3,-1};
-    }               // namespace complete
+    }
+
+
+    // Creates a new piece in its default spawn rotation and spawn position.
+    Piece::Piece(PieceType type) noexcept : Piece(type,Rotation::Spawn, kSpawnPosition) {}
+
+    // Returns the four occupied cells in their actual board positions.
+    CellArray Piece::cells() const noexcept {
+        CellArray out=kShapes[idx(type_)][idx(rotation_)];
+        
+        // Add the piece's current position to each block's coordinates
+        for (Cell &c:out) {
+            c.x+=position_.x;
+            c.y+=position_.y;
+        }
+    }
+
+    // Returns a new piece translated by the given offset.
+    Piece Piece::moved(int dx, int dy) const noexcept {
+        return Piece(type_, rotation_, Cell{position_.x + dx, position_.y + dy});
+    }
+
+    // Returns a new piece with the updated rotation while keeping its position unchanged.
+    Piece Piece::rotated(RotateDirection dir) const noexcept {
+        return Piece(type_, nextRotation(rotation_, dir), position_);
+    }
+
+    // Returns the appropriate wall-kick offsets based on the piece type, current rotation, and rotation direction.
+    std::span<const Cell,kKickTests> Piece::kickOffsets(RotateDirection dir) const noexcept {
+        // O-piece shape donot change on rotation
+        if (type_==PieceType::O) return kKicksO;
+
+        const KickTable& table = (type_ ==PieceType::I) ? kKicksI : kKicksJLSTZ; 
+        
+        // Rotation direction
+        // 0-> Clockwise    1-> Anti-Clockwise
+        const std::size_t d= (dir==RotateDirection::Clockwise) ? 0 : 1;
+
+        return table[idx(rotation_)][d];
+    }
 }
