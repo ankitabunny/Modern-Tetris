@@ -1,136 +1,70 @@
-#include "Piece.h"
-
-#include <cstddef>
+#include <Piece.h>
+#include <cstddef>                          // header for basic memory sizes, pointer math, and raw bytes.
 
 namespace tetris {
-namespace {
+    namespace {
+        // Converts PieceType into a size_t index for array access.
+        constexpr std::size_t idx(PieceType t) noexcept { return static_cast<std::size_t>(t); }
+        constexpr std::size_t idx(Rotation r) noexcept { return static_cast<std::size_t>(r); }
 
-constexpr std::size_t idx(PieceType t) noexcept { return static_cast<std::size_t>(t); }
-constexpr std::size_t idx(Rotation r) noexcept { return static_cast<std::size_t>(r); }
 
-// --- Shapes -----------------------------------------------------------------
-// Each piece is stored as 4 cells inside a 4x4 box, one set per rotation state
-// (Spawn, Right, Reverse, Left), following the Super Rotation System (SRS).
-// Coordinates are (x, y) with y growing downward.
-using Shape = std::array<CellArray, 4>;
 
-constexpr std::array<Shape, kPieceTypeCount> kShapes{{
-    // I
-    Shape{{{{{0, 1}, {1, 1}, {2, 1}, {3, 1}}},
-           {{{2, 0}, {2, 1}, {2, 2}, {2, 3}}},
-           {{{0, 2}, {1, 2}, {2, 2}, {3, 2}}},
-           {{{1, 0}, {1, 1}, {1, 2}, {1, 3}}}}},
-    // O (identical in every rotation)
-    Shape{{{{{1, 0}, {2, 0}, {1, 1}, {2, 1}}},
-           {{{1, 0}, {2, 0}, {1, 1}, {2, 1}}},
-           {{{1, 0}, {2, 0}, {1, 1}, {2, 1}}},
-           {{{1, 0}, {2, 0}, {1, 1}, {2, 1}}}}},
-    // T
-    Shape{{{{{1, 0}, {0, 1}, {1, 1}, {2, 1}}},
-           {{{1, 0}, {1, 1}, {2, 1}, {1, 2}}},
-           {{{0, 1}, {1, 1}, {2, 1}, {1, 2}}},
-           {{{1, 0}, {0, 1}, {1, 1}, {1, 2}}}}},
-    // S
-    Shape{{{{{1, 0}, {2, 0}, {0, 1}, {1, 1}}},
-           {{{1, 0}, {1, 1}, {2, 1}, {2, 2}}},
-           {{{1, 1}, {2, 1}, {0, 2}, {1, 2}}},
-           {{{0, 0}, {0, 1}, {1, 1}, {1, 2}}}}},
-    // Z
-    Shape{{{{{0, 0}, {1, 0}, {1, 1}, {2, 1}}},
-           {{{2, 0}, {1, 1}, {2, 1}, {1, 2}}},
-           {{{0, 1}, {1, 1}, {1, 2}, {2, 2}}},
-           {{{1, 0}, {0, 1}, {1, 1}, {0, 2}}}}},
-    // J
-    Shape{{{{{0, 0}, {0, 1}, {1, 1}, {2, 1}}},
-           {{{1, 0}, {2, 0}, {1, 1}, {1, 2}}},
-           {{{0, 1}, {1, 1}, {2, 1}, {2, 2}}},
-           {{{1, 0}, {1, 1}, {0, 2}, {1, 2}}}}},
-    // L
-    Shape{{{{{2, 0}, {0, 1}, {1, 1}, {2, 1}}},
-           {{{1, 0}, {1, 1}, {1, 2}, {2, 2}}},
-           {{{0, 1}, {1, 1}, {2, 1}, {0, 2}}},
-           {{{0, 0}, {1, 0}, {1, 1}, {1, 2}}}}},
-}};
+        // --- Shapes -----------------------------------------------------------------
+        // Each piece is stored as 4 cells inside a 4x4 box, one set per rotation state
+        // (Spawn, Right, Reverse, Left), following the Super Rotation System (SRS).
+        // Coordinates are (x, y) with y growing downward.
+        using Shape =std::array<CellArray,4>;
 
-// --- Wall kicks -------------------------------------------------------------
-// SRS publishes kick data in a y-UP system. The tables below are already
-// converted to our y-DOWN system (y negated), so no runtime conversion is needed.
-//
-// Lookup: table[fromRotation][direction], direction 0 = clockwise, 1 = counter-clockwise.
-// Test 1 is always {0,0} (plain rotation); the first test whose result does not
-// collide wins. See Collision::tryRotate.
-using KickSet = std::array<Cell, kKickTests>;
-using KickTable = std::array<std::array<KickSet, 2>, 4>;
+        // Stores the shape coordinates of all 7 Tetris pieces in all 4 rotation states.
+        constexpr std::array<Shape, kPieceTypeCount> kShapes{{
 
-// J, L, S, T, Z
-constexpr KickTable kKicksJLSTZ{{
-    // from Spawn: ->Right (CW), ->Left (CCW)
-    {{{{{0, 0}, {-1, 0}, {-1, -1}, {0, 2}, {-1, 2}}},
-      {{{0, 0}, {1, 0}, {1, -1}, {0, 2}, {1, 2}}}}},
-    // from Right: ->Reverse (CW), ->Spawn (CCW)
-    {{{{{0, 0}, {1, 0}, {1, 1}, {0, -2}, {1, -2}}},
-      {{{0, 0}, {1, 0}, {1, 1}, {0, -2}, {1, -2}}}}},
-    // from Reverse: ->Left (CW), ->Right (CCW)
-    {{{{{0, 0}, {1, 0}, {1, -1}, {0, 2}, {1, 2}}},
-      {{{0, 0}, {-1, 0}, {-1, -1}, {0, 2}, {-1, 2}}}}},
-    // from Left: ->Spawn (CW), ->Reverse (CCW)
-    {{{{{0, 0}, {-1, 0}, {-1, 1}, {0, -2}, {-1, -2}}},
-      {{{0, 0}, {-1, 0}, {-1, 1}, {0, -2}, {-1, -2}}}}},
-}};
+            // I-piece: 4 blocks in horizontal and vertical orientations.
+            Shape{{{{{0, 1}, {1, 1}, {2, 1}, {3, 1}}},          // Spawn: Horizontal
+                {{{2, 0}, {2, 1}, {2, 2}, {2, 3}}},             // Right: Vertical
+                {{{0, 2}, {1, 2}, {2, 2}, {3, 2}}},             // Reverse: Horizontal
+                {{{1, 0}, {1, 1}, {1, 2}, {1, 3}}}}},           // Left: Vertical
 
-// I has its own table because its rotation centre lies between cells.
-constexpr KickTable kKicksI{{
-    {{{{{0, 0}, {-2, 0}, {1, 0}, {-2, 1}, {1, -2}}},
-      {{{0, 0}, {-1, 0}, {2, 0}, {-1, -2}, {2, 1}}}}},
-    {{{{{0, 0}, {-1, 0}, {2, 0}, {-1, -2}, {2, 1}}},
-      {{{0, 0}, {2, 0}, {-1, 0}, {2, -1}, {-1, 2}}}}},
-    {{{{{0, 0}, {2, 0}, {-1, 0}, {2, -1}, {-1, 2}}},
-      {{{0, 0}, {1, 0}, {-2, 0}, {1, 2}, {-2, -1}}}}},
-    {{{{{0, 0}, {1, 0}, {-2, 0}, {1, 2}, {-2, -1}}},
-      {{{0, 0}, {-2, 0}, {1, 0}, {-2, 1}, {1, -2}}}}},
-}};
+            // O-piece: Same 2x2 shape in all four rotations.
+            Shape{{{{{1, 0}, {2, 0}, {1, 1}, {2, 1}}},          // Spawn
+                {{{1, 0}, {2, 0}, {1, 1}, {2, 1}}},             // Right
+                {{{1, 0}, {2, 0}, {1, 1}, {2, 1}}},             // Reverse
+                {{{1, 0}, {2, 0}, {1, 1}, {2, 1}}}}},           // Left
 
-// O never needs kicks.
-constexpr KickSet kKicksO{{{0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}};
+            // T-piece: Three blocks with one block forming the stem.
+            Shape{{{{{1, 0}, {0, 1}, {1, 1}, {2, 1}}},          // Spawn
+                {{{1, 0}, {1, 1}, {2, 1}, {1, 2}}},             // Right
+                {{{0, 1}, {1, 1}, {2, 1}, {1, 2}}},             // Reverse
+                {{{1, 0}, {0, 1}, {1, 1}, {1, 2}}}}},           // Left
 
-constexpr Rotation nextRotation(Rotation r, RotateDirection d) noexcept {
-    const auto v = static_cast<std::uint8_t>(r);
-    const auto n = (d == RotateDirection::Clockwise) ? (v + 1) % 4 : (v + 3) % 4;
-    return static_cast<Rotation>(n);
-}
+            // S-piece: Two blocks on top-right and two on bottom-left.
+            Shape{{{{{1, 0}, {2, 0}, {0, 1}, {1, 1}}},          // Spawn
+                {{{1, 0}, {1, 1}, {2, 1}, {2, 2}}},             // Right
+                {{{1, 1}, {2, 1}, {0, 2}, {1, 2}}},             // Reverse
+                {{{0, 0}, {0, 1}, {1, 1}, {1, 2}}}}},           // Left
 
-// Horizontal centre of the 4x4 box on a 10-wide board, and the spawn row.
-// y = -1 places the top of the shape in the hidden row above the board.
-constexpr Cell kSpawnPosition{3, -1};
+            // Z-piece: Two blocks on top-left and two on bottom-right.
+            Shape{{{{{0, 0}, {1, 0}, {1, 1}, {2, 1}}},          // Spawn
+                {{{2, 0}, {1, 1}, {2, 1}, {1, 2}}},             // Right
+                {{{0, 1}, {1, 1}, {1, 2}, {2, 2}}},             // Reverse
+                {{{1, 0}, {0, 1}, {1, 1}, {0, 2}}}}},           // Left
 
-}  // namespace
+            // J-piece: Three blocks along the bottom with one on the upper-left.
+            Shape{{{{{0, 0}, {0, 1}, {1, 1}, {2, 1}}},          // Spawn
+                {{{1, 0}, {2, 0}, {1, 1}, {1, 2}}},             // Right
+                {{{0, 1}, {1, 1}, {2, 1}, {2, 2}}},             // Reverse
+                {{{1, 0}, {1, 1}, {0, 2}, {1, 2}}}}},           // Left
 
-Piece::Piece(PieceType type) noexcept : Piece(type, Rotation::Spawn, kSpawnPosition) {}
+            // L-piece: Three blocks along the bottom with one on the upper-right.
+            Shape{{{{{2, 0}, {0, 1}, {1, 1}, {2, 1}}},          // Spawn
+                {{{1, 0}, {1, 1}, {1, 2}, {2, 2}}},             // Right
+                {{{0, 1}, {1, 1}, {2, 1}, {0, 2}}},             // Reverse
+                {{{0, 0}, {1, 0}, {1, 1}, {1, 2}}}}},           // Left
 
-CellArray Piece::cells() const noexcept {
-    CellArray out = kShapes[idx(type_)][idx(rotation_)];
-    for (Cell& c : out) {
-        c.x += position_.x;
-        c.y += position_.y;
+        }};
+
+        // --- Wall kicks -------------------------------------------------------------
+        
+        // O never needs kicks.
+        constexpr KickSet kKicksO{{{0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}};
     }
-    return out;
 }
-
-Piece Piece::moved(int dx, int dy) const noexcept {
-    return Piece(type_, rotation_, Cell{position_.x + dx, position_.y + dy});
-}
-
-Piece Piece::rotated(RotateDirection dir) const noexcept {
-    return Piece(type_, nextRotation(rotation_, dir), position_);
-}
-
-std::span<const Cell, kKickTests> Piece::kickOffsets(RotateDirection dir) const noexcept {
-    if (type_ == PieceType::O) {
-        return kKicksO;
-    }
-    const KickTable& table = (type_ == PieceType::I) ? kKicksI : kKicksJLSTZ;
-    const std::size_t d = (dir == RotateDirection::Clockwise) ? 0 : 1;
-    return table[idx(rotation_)][d];
-}
-
-}  // namespace tetris
