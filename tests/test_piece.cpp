@@ -62,8 +62,8 @@ TEST(Piece,ReverseRotation) {
         const Piece start{t};
         Piece p=start;
 
-        p.rotated(RotateDirection::Clockwise);
-        p.rotated(RotateDirection::CounterClockwise);
+        p=p.rotated(RotateDirection::Clockwise);
+        p=p.rotated(RotateDirection::CounterClockwise);
 
         EXPECT_EQ(p, start) << "type "<<static_cast<int>(t)<<" after clockwise-anti clockwise rotation";
     }
@@ -127,7 +127,7 @@ TEST(Piece, OShape) {
 
 
 // Test 8: The first wall-kick offset must always be (0,0).
-TEST(Piece, FirstKickTestIsAlwaysPlainRotation) {
+TEST(Piece, FirstKickZero) {
     for (PieceType t : kAllTypes) {
         Piece p{t};
 
@@ -142,14 +142,10 @@ TEST(Piece, FirstKickTestIsAlwaysPlainRotation) {
 }
 
 // Test 9: Verify T-piece wall-kick offsets match SRS rules.
-TEST(Piece, TKickOffsetsMatchSrsForSpawnToRight) {
+TEST(Piece, TKickSRS) {
     const auto k = Piece{PieceType::T}.kickOffsets(RotateDirection::Clockwise);
-
     EXPECT_EQ(k[1], (Cell{-1, 0}))<< "Incorrect kick offset at index 1";
-
     EXPECT_EQ(k[2], (Cell{-1, -1}))<< "Incorrect kick offset at index 2";
-
     EXPECT_EQ(k[3], (Cell{0, 2})) << "Incorrect kick offset at index 3";
-
     EXPECT_EQ(k[4], (Cell{-1, 2})) << "Incorrect kick offset at index 4";
 }
