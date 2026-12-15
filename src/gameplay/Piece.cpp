@@ -62,9 +62,62 @@ namespace tetris {
 
         }};
 
+
+
         // --- Wall kicks -------------------------------------------------------------
-        
+        using KickSet = std::array<Cell, kKickTests>;
+        using KickTable = std::array<std::array<KickSet,2>,4>;
+
+        // Lookup: table[fromRotation][direction], direction 0 = clockwise, 1 = counter-clockwise.
+        // Test 1 is always {0,0} (plain rotation); the first test whose result does not
+
         // O never needs kicks.
         constexpr KickSet kKicksO{{{0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}};
-    }
+
+
+        // I has its own table because its rotation centre lies between cells.
+        constexpr KickTable kKicksI{{
+            {{{{{0, 0}, {-2, 0}, {1, 0}, {-2, 1}, {1, -2}}},
+            {{{0, 0}, {-1, 0}, {2, 0}, {-1, -2}, {2, 1}}}}},
+            {{{{{0, 0}, {-1, 0}, {2, 0}, {-1, -2}, {2, 1}}},
+            {{{0, 0}, {2, 0}, {-1, 0}, {2, -1}, {-1, 2}}}}},
+            {{{{{0, 0}, {2, 0}, {-1, 0}, {2, -1}, {-1, 2}}},
+            {{{0, 0}, {1, 0}, {-2, 0}, {1, 2}, {-2, -1}}}}},
+            {{{{{0, 0}, {1, 0}, {-2, 0}, {1, 2}, {-2, -1}}},
+            {{{0, 0}, {-2, 0}, {1, 0}, {-2, 1}, {1, -2}}}}},
+        }};
+
+         constexpr KickTable kKicksJLSTZ{{
+            // from Spawn: ->Right (CW), ->Left (CCW)
+            {{{{{0, 0}, {-1, 0}, {-1, -1}, {0, 2}, {-1, 2}}},
+            {{{0, 0}, {1, 0}, {1, -1}, {0, 2}, {1, 2}}}}},
+            // from Right: ->Reverse (CW), ->Spawn (CCW)
+            {{{{{0, 0}, {1, 0}, {1, 1}, {0, -2}, {1, -2}}},
+            {{{0, 0}, {1, 0}, {1, 1}, {0, -2}, {1, -2}}}}},
+            // from Reverse: ->Left (CW), ->Right (CCW)
+            {{{{{0, 0}, {1, 0}, {1, -1}, {0, 2}, {1, 2}}},
+            {{{0, 0}, {-1, 0}, {-1, -1}, {0, 2}, {-1, 2}}}}},
+            // from Left: ->Spawn (CW), ->Reverse (CCW)
+            {{{{{0, 0}, {-1, 0}, {-1, 1}, {0, -2}, {-1, -2}}},
+            {{{0, 0}, {-1, 0}, {-1, 1}, {0, -2}, {-1, -2}}}}},
+        }};
+
+
+        // Calculates the next rotation state based on clockwise or counterclockwise direction.
+        constexpr Rotation nextRotation(Rotation r, RotateDirection d) noexcept {
+            // {0,1,2,3} = {Spawn,Right,Reverse,Left}
+            const auto v=static_cast<std::uint8_t>(r);
+
+            // Add 1 or subtract 1 
+            // Since there are only 4-directions    -1(mod 4)==3(mod 4)
+            const auto n= (d==RotateDirection::Clockwise) ? (v+1)%4 : (v+3)%4;
+
+            return static_cast<Rotation>(n);
+        }
+
+
+        // Horizontal centre of the 4x4 box and Spawn row
+        // y = -1 places the top of the shape in the hidden row above the board.
+        constexpr Cell kSpawnPosition{3,-1};
+    }               // namespace complete
 }
